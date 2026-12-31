@@ -42,7 +42,7 @@ def reload_settings() -> dict:
         "tikhub_api_key": os.getenv("TIKHUB_API_KEY", "").strip(),
         "apify_api_token": os.getenv("APIFY_API_TOKEN", "").strip(),
         "gemini_api_key": os.getenv("GEMINI_API_KEY", "").strip(),
-        "gemini_model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        "gemini_model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
         "transcribe_engine": os.getenv("TRANSCRIBE_ENGINE", "whisper").strip().lower(),
         "whisper_model_size": os.getenv("WHISPER_MODEL_SIZE", "small").strip(),
         "tts_voice": os.getenv("TTS_VOICE", "vi-VN-HoaiMyNeural").strip(),
