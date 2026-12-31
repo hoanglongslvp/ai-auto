@@ -49,7 +49,7 @@ def reload_settings() -> dict:
         "tts_rate": os.getenv("TTS_RATE", "+5%").strip(),
         "original_audio_volume": float(os.getenv("ORIGINAL_AUDIO_VOLUME", "0.25")),
         "dub_audio_volume": float(os.getenv("DUB_AUDIO_VOLUME", "1.25")),
-        "burn_subtitles": os.getenv("BURN_SUBTITLES", "true").strip().lower() == "true",
+        "burn_subtitles": os.getenv("BURN_SUBTITLES", "false").strip().lower() == "true",
         "fb_page_id": os.getenv("FB_PAGE_ID", "").strip(),
         "fb_page_access_token": os.getenv("FB_PAGE_ACCESS_TOKEN", "").strip(),
         "tiktok_access_token": os.getenv("TIKTOK_ACCESS_TOKEN", "").strip(),
