@@ -66,59 +66,100 @@ def _search_via_tikhub(topic: str, api_key: str, count: int = 10) -> list[dict[s
     return items
 
 
-def _search_via_apify(topic: str, api_token: str, count: int = 10) -> list[dict[str, Any]]:
+def _search_via_apify(topic: str, api_token: str, count: int = 8) -> list[dict[str, Any]]:
     """
-    Tìm video Douyin hot mới nhất (ưu tiên 3-5 phút) theo chủ đề qua Apify (zen-studio~douyin-search-scraper).
-    Nhanh (~15 giây), trả về trực tiếp videoMeta.playUrl không watermark.
+    Tìm video Douyin hot mới nhất (ưu tiên 3-5 phút) bằng Apify Free Plan ($5/tháng):
+    - Chính: memo23~douyin-scraper (~$0.018/lần, nhanh ~10s, có videoUrls không logo)
+    - Dự phòng: socialdatax~socialdatax-douyin-data-api
     """
-    actor_url = (
-        "https://api.apify.com/v2/acts/zen-studio~douyin-search-scraper/"
-        f"run-sync-get-dataset-items?token={api_token}"
-    )
-    body = {
-        "keywords": [topic],
-        "maxResultsPerQuery": count,
-        "sort": "most_liked",
-        "publishTime": "one_week",
-        "duration": "one_to_five",
-        "shouldDownloadVideos": False,
-    }
-    with httpx.Client(timeout=180) as client:
-        resp = client.post(actor_url, json=body)
-        resp.raise_for_status()
-        raw_list = resp.json()
-
     items: list[dict[str, Any]] = []
-    for aweme in raw_list if isinstance(raw_list, list) else []:
-        if aweme.get("type") and aweme.get("type") != "video":
-            continue
-        aweme_id = str(aweme.get("id") or aweme.get("aweme_id") or "").strip()
-        if not aweme_id or _already_done(aweme_id):
-            continue
-        stats = aweme.get("statistics") or {}
-        likes = int(stats.get("diggCount", 0) or aweme.get("likes", 0) or 0)
-        video_meta = aweme.get("videoMeta") or {}
-        duration_ms = int(video_meta.get("duration", 0) or 0)
-        direct_url = str(
-            video_meta.get("playUrl")
-            or video_meta.get("downloadUrl")
-            or aweme.get("videoUrl")
-            or ""
-        ).strip()
-        if not direct_url:
-            continue
-        items.append(
-            {
-                "source_id": aweme_id,
-                "source_url": str(aweme.get("url") or f"https://www.douyin.com/video/{aweme_id}"),
-                "direct_video_url": direct_url,
-                "topic": topic,
-                "original_title": str(aweme.get("text") or aweme.get("itemTitle") or "").strip(),
-                "author": str((aweme.get("authorMeta") or {}).get("name") or "").strip(),
-                "likes": likes,
-                "duration_sec": round(duration_ms / 1000.0, 1),
-            }
+
+    # 1. Nguồn chính: memo23~douyin-scraper
+    try:
+        actor_url = (
+            "https://api.apify.com/v2/acts/memo23~douyin-scraper/"
+            f"run-sync-get-dataset-items?token={api_token}"
         )
+        body = {
+            "searchKeywords": [topic],
+            "maxResultsPerSearch": count,
+            "searchSort": "most_liked",
+            "searchPublishTime": "one_week",
+            "searchDuration": "one_to_five",
+        }
+        with httpx.Client(timeout=180) as client:
+            resp = client.post(actor_url, json=body)
+            resp.raise_for_status()
+            raw_list = resp.json()
+
+        for aweme in raw_list if isinstance(raw_list, list) else []:
+            if aweme.get("isImagePost") or (aweme.get("type") and aweme.get("type") != "video"):
+                continue
+            aweme_id = str(aweme.get("awemeId") or aweme.get("id") or "").strip()
+            if not aweme_id or _already_done(aweme_id):
+                continue
+            video_urls = aweme.get("videoUrls") or aweme.get("downloadUrls") or []
+            direct_url = str(video_urls[0]).strip() if video_urls else ""
+            if not direct_url:
+                continue
+            duration_ms = int(aweme.get("duration") or (aweme.get("videoMeta") or {}).get("duration") or 0)
+            likes = int(aweme.get("likes") or 0)
+            items.append(
+                {
+                    "source_id": aweme_id,
+                    "source_url": str(aweme.get("url") or f"https://www.douyin.com/video/{aweme_id}"),
+                    "direct_video_url": direct_url,
+                    "topic": topic,
+                    "original_title": str(aweme.get("description") or "").strip(),
+                    "author": str(aweme.get("authorName") or "").strip(),
+                    "likes": likes,
+                    "duration_sec": round(duration_ms / 1000.0, 1),
+                }
+            )
+    except Exception:
+        items = []
+
+    # 2. Dự phòng: socialdatax~socialdatax-douyin-data-api
+    if not items:
+        actor_url = (
+            "https://api.apify.com/v2/acts/socialdatax~socialdatax-douyin-data-api/"
+            f"run-sync-get-dataset-items?token={api_token}"
+        )
+        body = {
+            "operation": "search_videos",
+            "keyword": topic,
+            "sort_type": "like_count_descending",
+            "publish_time_range": "week",
+            "duration_range": "one_to_five_minutes",
+            "content_type": "video",
+            "max_items": count,
+        }
+        with httpx.Client(timeout=180) as client:
+            resp = client.post(actor_url, json=body)
+            resp.raise_for_status()
+            raw_list = resp.json()
+
+        for aweme in raw_list if isinstance(raw_list, list) else []:
+            aweme_id = str(aweme.get("aweme_id") or "").strip()
+            if not aweme_id or _already_done(aweme_id):
+                continue
+            direct_url = str(aweme.get("video_play_url") or "").strip()
+            if not direct_url:
+                continue
+            duration_ms = int(aweme.get("video_duration_ms") or 0)
+            likes = int(aweme.get("like_count") or 0)
+            items.append(
+                {
+                    "source_id": aweme_id,
+                    "source_url": f"https://www.douyin.com/video/{aweme_id}",
+                    "direct_video_url": direct_url,
+                    "topic": topic,
+                    "original_title": str(aweme.get("description") or "").strip(),
+                    "author": str(aweme.get("author_nickname") or "").strip(),
+                    "likes": likes,
+                    "duration_sec": round(duration_ms / 1000.0, 1),
+                }
+            )
 
     # Ưu tiên video dài 2.5 - 5 phút (150s - 320s), rồi mới đến lượt thích cao nhất
     items.sort(
