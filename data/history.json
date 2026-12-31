@@ -1,6 +1,7 @@
 {
   "processed_ids": [
-    "7724293057080139355"
+    "7724293057080139355",
+    "7724456582288821567"
   ],
   "records": [
     {
@@ -14,6 +15,18 @@
       "status": "ready",
       "errors": "",
       "date": "2026-12-31T04:39:47"
+    },
+    {
+      "source_id": "7724456582288821567",
+      "source_url": "https://www.douyin.com/video/7724456582288821567",
+      "topic": "游戏解说",
+      "vi_title": "Tuyệt kỹ chiến thuật đỉnh cao trong Peacekeeper Elite",
+      "output_file": "dy_7724456582288821567_vi.mp4",
+      "fb_post_id": "",
+      "tiktok_post_id": "",
+      "status": "ready",
+      "errors": "",
+      "date": "2026-12-31T14:56:03"
     }
   ]
 }
