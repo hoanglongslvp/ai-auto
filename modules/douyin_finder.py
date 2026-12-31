@@ -6,7 +6,12 @@ from history_store import is_processed
 
 
 def _already_done(source_id: str) -> bool:
-    return is_processed(source_id) or video_exists(source_id)
+    if is_processed(source_id):
+        return True
+    try:
+        return video_exists(source_id)
+    except Exception:
+        return False
 
 
 def _search_via_tikhub(topic: str, api_key: str, count: int = 10) -> list[dict[str, Any]]:
