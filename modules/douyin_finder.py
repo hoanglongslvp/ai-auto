@@ -66,9 +66,9 @@ def _search_via_tikhub(topic: str, api_key: str, count: int = 10) -> list[dict[s
     return items
 
 
-def _search_via_apify(topic: str, api_token: str, count: int = 5) -> list[dict[str, Any]]:
+def _search_via_apify(topic: str, api_token: str, count: int = 10) -> list[dict[str, Any]]:
     """
-    Tìm video Douyin hot mới nhất (dưới 1 phút) theo chủ đề qua Apify (zen-studio~douyin-search-scraper).
+    Tìm video Douyin hot mới nhất (ưu tiên 3-5 phút) theo chủ đề qua Apify (zen-studio~douyin-search-scraper).
     Nhanh (~15 giây), trả về trực tiếp videoMeta.playUrl không watermark.
     """
     actor_url = (
@@ -80,7 +80,7 @@ def _search_via_apify(topic: str, api_token: str, count: int = 5) -> list[dict[s
         "maxResultsPerQuery": count,
         "sort": "most_liked",
         "publishTime": "one_week",
-        "duration": "under_1m",
+        "duration": "one_to_five",
         "shouldDownloadVideos": False,
     }
     with httpx.Client(timeout=180) as client:
@@ -98,6 +98,7 @@ def _search_via_apify(topic: str, api_token: str, count: int = 5) -> list[dict[s
         stats = aweme.get("statistics") or {}
         likes = int(stats.get("diggCount", 0) or aweme.get("likes", 0) or 0)
         video_meta = aweme.get("videoMeta") or {}
+        duration_ms = int(video_meta.get("duration", 0) or 0)
         direct_url = str(
             video_meta.get("playUrl")
             or video_meta.get("downloadUrl")
@@ -115,10 +116,15 @@ def _search_via_apify(topic: str, api_token: str, count: int = 5) -> list[dict[s
                 "original_title": str(aweme.get("text") or aweme.get("itemTitle") or "").strip(),
                 "author": str((aweme.get("authorMeta") or {}).get("name") or "").strip(),
                 "likes": likes,
+                "duration_sec": round(duration_ms / 1000.0, 1),
             }
         )
 
-    items.sort(key=lambda x: x["likes"], reverse=True)
+    # Ưu tiên video dài 2.5 - 5 phút (150s - 320s), rồi mới đến lượt thích cao nhất
+    items.sort(
+        key=lambda x: (1 if 150 <= x["duration_sec"] <= 320 else 0, x["likes"]),
+        reverse=True,
+    )
     return items
 
 
