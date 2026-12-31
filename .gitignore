@@ -1,0 +1,13 @@
+# Tuyệt đối không đẩy file chứa khóa bí mật và dữ liệu tạm lên GitHub
+.env
+THONG_TIN_CUA_BAN.txt
+.venv/
+__pycache__/
+*.pyc
+data/raw/
+data/work/
+data/output/
+data/agent.db
+*.mp4
+*.mp3
+*.wav
