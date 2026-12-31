@@ -47,7 +47,8 @@ def run_once(max_videos_this_run: int = 1, dry_run: bool = False) -> int:
         daily_limit,
     )
 
-    candidates = find_trending_douyin_videos(limit=target_count * 3)
+    topic_idx = done_today if target_count == 1 else None
+    candidates = find_trending_douyin_videos(limit=target_count * 3, topic_index=topic_idx)
     if not candidates:
         logger.warning("Không tìm thấy video Douyin mới nào phù hợp.")
         return 0
