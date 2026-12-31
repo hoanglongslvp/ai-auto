@@ -66,40 +66,54 @@ def _search_via_tikhub(topic: str, api_key: str, count: int = 10) -> list[dict[s
     return items
 
 
-def _search_via_apify(topic: str, api_token: str, count: int = 10) -> list[dict[str, Any]]:
+def _search_via_apify(topic: str, api_token: str, count: int = 5) -> list[dict[str, Any]]:
     """
-    Tìm video Douyin theo chủ đề qua Apify Douyin Scraper API.
+    Tìm video Douyin hot mới nhất (dưới 1 phút) theo chủ đề qua Apify (zen-studio~douyin-search-scraper).
+    Nhanh (~15 giây), trả về trực tiếp videoMeta.playUrl không watermark.
     """
     actor_url = (
-        "https://api.apify.com/v2/acts/natanielsantos~douyin-scraper/"
+        "https://api.apify.com/v2/acts/zen-studio~douyin-search-scraper/"
         f"run-sync-get-dataset-items?token={api_token}"
     )
     body = {
-        "searchTermsOrHashtags": [topic],
-        "maxItemsPerUrl": count,
-        "sortBy": "most_liked",
-        "publishTime": "last_day",
+        "keywords": [topic],
+        "maxResultsPerQuery": count,
+        "sort": "most_liked",
+        "publishTime": "one_week",
+        "duration": "under_1m",
+        "shouldDownloadVideos": False,
     }
-    with httpx.Client(timeout=120) as client:
+    with httpx.Client(timeout=180) as client:
         resp = client.post(actor_url, json=body)
         resp.raise_for_status()
         raw_list = resp.json()
 
     items: list[dict[str, Any]] = []
     for aweme in raw_list if isinstance(raw_list, list) else []:
+        if aweme.get("type") and aweme.get("type") != "video":
+            continue
         aweme_id = str(aweme.get("id") or aweme.get("aweme_id") or "").strip()
         if not aweme_id or _already_done(aweme_id):
             continue
-        likes = int((aweme.get("statistics") or {}).get("diggCount", 0) or aweme.get("likes", 0) or 0)
-        direct_url = str(aweme.get("videoUrl") or aweme.get("playUrl") or "").strip()
+        stats = aweme.get("statistics") or {}
+        likes = int(stats.get("diggCount", 0) or aweme.get("likes", 0) or 0)
+        video_meta = aweme.get("videoMeta") or {}
+        direct_url = str(
+            video_meta.get("playUrl")
+            or video_meta.get("downloadUrl")
+            or aweme.get("videoUrl")
+            or ""
+        ).strip()
+        if not direct_url:
+            continue
         items.append(
             {
                 "source_id": aweme_id,
                 "source_url": str(aweme.get("url") or f"https://www.douyin.com/video/{aweme_id}"),
                 "direct_video_url": direct_url,
                 "topic": topic,
-                "original_title": str(aweme.get("text") or aweme.get("desc") or "").strip(),
-                "author": str((aweme.get("authorMeta") or {}).get("name") or aweme.get("author") or "").strip(),
+                "original_title": str(aweme.get("text") or aweme.get("itemTitle") or "").strip(),
+                "author": str((aweme.get("authorMeta") or {}).get("name") or "").strip(),
                 "likes": likes,
             }
         )
@@ -133,10 +147,10 @@ def _to_chinese_keyword(topic: str, gemini_api_key: str, gemini_model: str) -> s
         return topic
 
 
-def find_trending_douyin_videos(limit: int = 3) -> list[dict[str, Any]]:
+def find_trending_douyin_videos(limit: int = 3, topic_index: int | None = None) -> list[dict[str, Any]]:
     """
     Tìm danh sách video Douyin hot mới nhất theo các chủ đề trong cấu hình .env.
-    Ưu tiên phân bổ đều mỗi chủ đề 1 video cho đến khi đủ `limit`.
+    Nếu truyền `topic_index`, chỉ quét 1 chủ đề xoay vòng (tiết kiệm 3x credit Apify).
     """
     settings = reload_settings()
     topics = settings["douyin_topics"]
@@ -149,15 +163,20 @@ def find_trending_douyin_videos(limit: int = 3) -> list[dict[str, Any]]:
             "Bạn vẫn có thể dán trực tiếp link video hoặc tải file MP4 trên giao diện Web Dashboard để xử lý ngay."
         )
 
+    if topic_index is not None and topics:
+        active_topics = [topics[topic_index % len(topics)]]
+    else:
+        active_topics = topics
+
     per_topic: list[list[dict[str, Any]]] = []
-    for topic in topics:
+    for topic in active_topics:
         zh_topic = _to_chinese_keyword(
             topic, settings["gemini_api_key"], settings["gemini_model"]
         )
         if tikhub_key:
             found = _search_via_tikhub(zh_topic, tikhub_key, count=10)
         else:
-            found = _search_via_apify(zh_topic, apify_token, count=10)
+            found = _search_via_apify(zh_topic, apify_token, count=max(5, limit * 2))
         if found:
             per_topic.append(found)
 
