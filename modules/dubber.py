@@ -48,26 +48,29 @@ def _write_srt(segments: list[dict[str, Any]], srt_path: Path) -> None:
     srt_path.write_text("\n".join(lines), encoding="utf-8")
 
 
-async def _synthesize_segment(text: str, out_mp3: Path, voice: str, rate: str) -> None:
+async def _synthesize_segment(
+    text: str, out_mp3: Path, voice: str, rate: str, allow_edge: bool = True
+) -> bool:
+    """Trả về True nếu Edge TTS hoạt động, False nếu đã fallback sang gTTS."""
     last_err: Exception | None = None
-    for attempt in range(2):
+    if allow_edge:
         try:
             communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
-            await communicate.save(str(out_mp3))
+            await asyncio.wait_for(communicate.save(str(out_mp3)), timeout=12)
             if out_mp3.exists() and out_mp3.stat().st_size > 1000:
-                return
+                return True
         except Exception as exc:
             last_err = exc
-            await asyncio.sleep(1.0 * (attempt + 1))
 
-    # Fallback sang Google TTS (miễn phí, ổn định) nếu Edge TTS bị giới hạn kết nối
+    # Fallback sang Google TTS (miễn phí, ổn định, chỉ 0.5 giây/câu)
     try:
         from gtts import gTTS
 
         tts = gTTS(text=text, lang="vi", slow=False)
         tts.save(str(out_mp3))
         if out_mp3.exists() and out_mp3.stat().st_size > 500:
-            return
+            return False
+        raise RuntimeError("gTTS tạo file rỗng")
     except Exception as gtts_err:
         raise RuntimeError(f"Cả Edge TTS ({last_err}) và gTTS ({gtts_err}) đều lỗi.") from gtts_err
 
@@ -76,12 +79,13 @@ async def _generate_all_tts(
     segments: list[dict[str, Any]], tts_dir: Path, voice: str, rate: str
 ) -> list[tuple[dict[str, Any], Path]]:
     items: list[tuple[dict[str, Any], Path]] = []
+    allow_edge = True
     for i, seg in enumerate(segments):
         text = str(seg.get("vi", "")).strip()
         if not text:
             continue
         out_mp3 = tts_dir / f"seg_{i:03d}.mp3"
-        await _synthesize_segment(text, out_mp3, voice, rate)
+        allow_edge = await _synthesize_segment(text, out_mp3, voice, rate, allow_edge=allow_edge)
         items.append((seg, out_mp3))
     return items
 
