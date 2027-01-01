@@ -1,7 +1,8 @@
 {
   "processed_ids": [
     "7724293057080139355",
-    "7724456582288821567"
+    "7724456582288821567",
+    "7725314271764724122"
   ],
   "records": [
     {
@@ -27,6 +28,18 @@
       "status": "ready",
       "errors": "",
       "date": "2026-12-31T14:56:03"
+    },
+    {
+      "source_id": "7725314271764724122",
+      "source_url": "https://www.douyin.com/video/7725314271764724122",
+      "topic": "搞笑视频",
+      "vi_title": "Cả năm không cười, hôm nay cười đau cả ruột",
+      "output_file": "dy_7725314271764724122_vi.mp4",
+      "fb_post_id": "",
+      "tiktok_post_id": "",
+      "status": "ready",
+      "errors": "",
+      "date": "2027-01-01T08:51:11"
     }
   ]
 }
