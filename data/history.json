@@ -2,7 +2,8 @@
   "processed_ids": [
     "7724293057080139355",
     "7724456582288821567",
-    "7725314271764724122"
+    "7725314271764724122",
+    "7725051046662488744"
   ],
   "records": [
     {
@@ -40,6 +41,18 @@
       "status": "ready",
       "errors": "",
       "date": "2027-01-01T08:51:11"
+    },
+    {
+      "source_id": "7725051046662488744",
+      "source_url": "https://www.douyin.com/video/7725051046662488744",
+      "topic": "游戏解说",
+      "vi_title": "Pha xử lý mãn nhãn của cao thủ trong trận đấu nghìn điểm Kim Cản Cản",
+      "output_file": "dy_7725051046662488744_vi.mp4",
+      "fb_post_id": "",
+      "tiktok_post_id": "",
+      "status": "ready",
+      "errors": "",
+      "date": "2027-01-01T20:21:10"
     }
   ]
 }
